@@ -1,0 +1,86 @@
+!pip install -U unsloth
+!pip install transformers accelerate datasets bitsandbytes sentencepiece
+
+
+import torch
+from unsloth import FastLanguageModel
+from transformers import TextStreamer
+
+
+model_name = "unsloth/Meta-Llama-3.1-8B-Instruct"
+
+model, tokenizer = FastLanguageModel.from_pretrained(
+    model_name = model_name,
+    max_seq_length = 2048,
+    dtype = None,              # auto
+    load_in_4bit = True        # VERY important for Colab
+)
+
+
+FastLanguageModel.for_inference(model)
+
+def build_prompt(bangla_question):
+    prompt = f"""
+তুমি একজন অভিজ্ঞ Competitive Programmer।
+ইনপুট প্রশ্নটি বাংলায় দেওয়া হবে।
+তোমার কাজ:
+- প্রশ্ন বুঝে
+- শুধুমাত্র C++ কোড লিখবে
+- কোনো অতিরিক্ত ব্যাখ্যা দিবে না
+
+প্রশ্ন:
+{bangla_question}
+
+C++ কোড:
+"""
+    return prompt
+
+
+
+def generate_cpp_code(bangla_question):
+    prompt = build_prompt(bangla_question)
+
+    inputs = tokenizer(
+        prompt,
+        return_tensors="pt"
+    ).to("cuda")
+
+    streamer = TextStreamer(tokenizer)
+
+    output = model.generate(
+        **inputs,
+        max_new_tokens = 512,
+        do_sample = True,
+        temperature = 0.2,
+        top_p = 0.9,
+        streamer = streamer
+    )
+
+    decoded = tokenizer.decode(output[0], skip_special_tokens=True)
+    return decoded
+
+
+
+bangla_input = "একটি সংখ্যা ইনপুট নাও এবং জোড় না বিজোড় তা নির্ণয় করার C++ প্রোগ্রাম লেখো"
+
+result = generate_cpp_code(bangla_input)
+print(result)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
